@@ -1,0 +1,1197 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>BreachLab — Break It. Patch It.</title>
+
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet" />
+
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'monospace'],
+          },
+        },
+      },
+    };
+  </script>
+
+  <style>
+    :root { color-scheme: dark; }
+
+    html, body {
+      height: 100%;
+      height: 100dvh;
+      background-color: #000000;
+      color: #F8FAFC;
+      overscroll-behavior: none;
+    }
+
+    .stage-ambient {
+      background: radial-gradient(circle at 60% 20%, rgba(255, 255, 255, 0.04) 0%, rgba(0, 0, 0, 0) 60%);
+    }
+
+    /* Pixel-Exact Code Editor Layering */
+    .code-layer {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 13.5px;
+      line-height: 1.65;
+      tab-size: 4;
+      -moz-tab-size: 4;
+      padding: 14px 16px;
+      margin: 0;
+      border: 0;
+      white-space: pre;
+      word-wrap: normal;
+      overflow-wrap: normal;
+      letter-spacing: 0;
+      font-variant-ligatures: none;
+    }
+
+    #code-input {
+      color: transparent;
+      caret-color: #FFFFFF;
+      background: transparent;
+      resize: none;
+      outline: none;
+      -webkit-text-fill-color: transparent;
+    }
+    #code-input::selection {
+      background: rgba(255, 255, 255, 0.22);
+    }
+    #code-highlight {
+      pointer-events: none;
+      user-select: none;
+    }
+
+    /* Minimalist Pitch-Black JS Syntax Palette */
+    .tok-comment { color: #52525B; font-style: italic; }
+    .tok-string  { color: #6EE7B7; }
+    .tok-keyword { color: #F43F5E; font-weight: 500; }
+    .tok-type    { color: #7DD3FC; }
+    .tok-number  { color: #FDE68A; }
+    .tok-method  { color: #E2E8F0; }
+
+    /* Breach Flash */
+    @keyframes breachPulse {
+      0%, 100% { box-shadow: inset 0 0 0 1px rgba(244, 63, 94, 0.35); }
+      50% { box-shadow: inset 0 0 28px rgba(244, 63, 94, 0.28); }
+    }
+    .breach-alert {
+      animation: breachPulse 1.2s ease-in-out 2;
+    }
+
+    .typing-dot {
+      animation: bounceDot 1.3s infinite ease-in-out both;
+    }
+    .typing-dot:nth-child(1) { animation-delay: -0.32s; }
+    .typing-dot:nth-child(2) { animation-delay: -0.16s; }
+    @keyframes bounceDot {
+      0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; }
+      40% { transform: scale(1); opacity: 1; }
+    }
+
+    ::-webkit-scrollbar { width: 5px; height: 5px; }
+    ::-webkit-scrollbar-track { background: transparent; }
+    ::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.14); border-radius: 9999px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(255, 255, 255, 0.28); }
+
+    .no-scrollbar::-webkit-scrollbar { display: none; }
+    .no-scrollbar { -ms-overflow-style: none; scrollbar-width: none; }
+    .pb-safe { padding-bottom: max(0.5rem, env(safe-area-inset-bottom)); }
+  </style>
+</head>
+<body class="flex flex-col overflow-hidden antialiased selection:bg-white/20">
+
+  <!-- MINIMAL PITCH-BLACK HEADER -->
+  <header class="shrink-0 h-14 px-4 sm:px-6 border-b border-white/[0.09] bg-black/95 backdrop-blur flex items-center justify-between gap-2 z-30">
+    <div class="flex items-center gap-3 min-w-0">
+      <div class="w-7 h-7 rounded-lg bg-white text-black font-black text-xs flex items-center justify-center tracking-tighter shrink-0 shadow-[0_0_20px_rgba(255,255,255,0.2)] font-mono">
+        BL
+      </div>
+      <div class="min-w-0">
+        <div class="flex items-center gap-2">
+          <span class="font-bold tracking-tight text-sm sm:text-base text-white">BreachLab</span>
+          <span class="hidden lg:inline-block text-xs text-neutral-500 border-l border-white/15 pl-2 truncate">
+            Break it live. Patch it cleanly.
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Difficulty Selector (Desktop) -->
+    <div class="hidden md:flex items-center bg-[#09090C] p-1 rounded-full border border-white/10">
+      <button onclick="setDifficulty('beginner')" data-diff="beginner" class="diff-btn px-3.5 py-1 rounded-full text-xs font-medium transition-all">Beginner</button>
+      <button onclick="setDifficulty('intermediate')" data-diff="intermediate" class="diff-btn px-3.5 py-1 rounded-full text-xs font-medium transition-all">Intermediate</button>
+      <button onclick="setDifficulty('advanced')" data-diff="advanced" class="diff-btn px-3.5 py-1 rounded-full text-xs font-medium transition-all">Advanced</button>
+    </div>
+
+    <!-- Right Controls -->
+    <div class="flex items-center gap-2 shrink-0">
+      <div class="flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-[#09090C] border border-white/10 text-xs font-mono">
+        <span class="text-emerald-400">🛡</span>
+        <span id="xp-display" class="text-neutral-200">0 XP</span>
+      </div>
+
+      <button
+        onclick="openSettingsModal()"
+        class="flex items-center gap-2 px-3 py-1.5 rounded-full border border-white/15 hover:border-white/40 bg-neutral-950 text-xs font-medium text-neutral-300 transition"
+      >
+        <span id="api-dot" class="w-1.5 h-1.5 rounded-full bg-emerald-400 shadow-[0_0_8px_#34d399]"></span>
+        <span id="api-label" class="font-mono text-[11px] hidden sm:inline">Live Sandbox</span>
+        <span class="font-mono text-[11px] sm:hidden">Engine</span>
+      </button>
+    </div>
+  </header>
+
+  <!-- MOBILE DIFFICULTY BAR -->
+  <div class="md:hidden shrink-0 bg-black border-b border-white/[0.08] px-3 py-1.5 flex items-center gap-1.5">
+    <div class="flex items-center bg-[#09090C] p-0.5 rounded-xl border border-white/10 flex-1">
+      <button onclick="setDifficulty('beginner')" data-diff="beginner" class="diff-btn flex-1 py-1 rounded-lg text-[11px] font-medium transition-all text-center">Beginner</button>
+      <button onclick="setDifficulty('intermediate')" data-diff="intermediate" class="diff-btn flex-1 py-1 rounded-lg text-[11px] font-medium transition-all text-center">Intermediate</button>
+      <button onclick="setDifficulty('advanced')" data-diff="advanced" class="diff-btn flex-1 py-1 rounded-lg text-[11px] font-medium transition-all text-center">Advanced</button>
+    </div>
+  </div>
+
+  <!-- MAIN WORKSPACE -->
+  <main class="flex-1 min-h-0 stage-ambient flex flex-col lg:flex-row overflow-hidden">
+
+    <!-- LEFT PANE: VULNERABLE CODE + EXPLOIT SIMULATOR -->
+    <section id="pane-code" class="flex-1 lg:w-[54%] lg:flex-none min-h-0 flex flex-col border-r border-white/[0.08] bg-black">
+
+      <!-- Challenge Header -->
+      <div class="shrink-0 border-b border-white/[0.08] bg-[#040406] p-3 sm:px-4 sm:py-3">
+        <div class="flex items-center justify-between gap-2 mb-1.5">
+          <div class="flex items-center gap-2 min-w-0 flex-1">
+            <select id="quest-select" onchange="selectQuestById(this.value)" class="bg-[#0B0B0F] hover:bg-neutral-900 text-white text-xs sm:text-sm font-semibold rounded-xl border border-white/15 px-3 py-1.5 focus:outline-none focus:border-white/45 max-w-full truncate cursor-pointer"></select>
+            <span id="quest-solved-badge" class="hidden shrink-0 inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-mono bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+              🛡 Patched
+            </span>
+          </div>
+          <button onclick="toggleBrief()" id="brief-toggle-btn" class="shrink-0 text-[11px] font-mono text-neutral-500 hover:text-white px-2 py-1 rounded transition">
+            Hide
+          </button>
+        </div>
+
+        <div id="quest-brief-body" class="text-xs sm:text-[13px] text-neutral-300 leading-relaxed space-y-2">
+          <p id="quest-desc"></p>
+          <div id="quest-meta" class="flex flex-wrap items-center gap-1.5 text-[10px] font-mono"></div>
+        </div>
+      </div>
+
+      <!-- Editor Toolbar -->
+      <div class="shrink-0 h-11 bg-black border-b border-white/[0.08] px-3 sm:px-4 flex items-center justify-between gap-2">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <span class="text-[11px] font-mono text-neutral-400 flex items-center gap-1.5 shrink-0">
+            <span class="w-2 h-2 rounded-full bg-rose-500"></span>
+            handler.js
+          </span>
+          <span id="cursor-pos" class="hidden sm:inline text-[11px] font-mono text-neutral-600">Ln 1, Col 1</span>
+        </div>
+
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button onclick="resetCurrentCode()" class="px-2 py-1 rounded-lg text-xs text-neutral-500 hover:text-white transition">
+            Reset
+          </button>
+          <button onclick="launchExploitOnly()" class="px-2.5 py-1 rounded-lg text-xs font-semibold text-rose-300 bg-rose-500/10 hover:bg-rose-500/20 border border-rose-500/30 transition active:scale-[0.98]">
+            💀 Launch Exploit
+          </button>
+          <button onclick="verifyPatch()" id="run-btn" class="flex items-center gap-1.5 px-3 py-1 rounded-lg text-xs font-bold text-black bg-white hover:bg-neutral-200 shadow-[0_0_20px_-6px_rgba(255,255,255,0.45)] transition active:scale-[0.98]">
+            <span>🛡</span>
+            <span>Patch &amp; Verify</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Code Editor -->
+      <div class="relative flex-1 min-h-[180px] flex overflow-hidden bg-[#030305]">
+        <div id="line-numbers" class="shrink-0 w-10 sm:w-11 py-[14px] pr-2.5 text-right font-mono text-[12px] leading-[1.65] text-neutral-600 bg-black border-r border-white/[0.06] select-none overflow-hidden">
+          1
+        </div>
+
+        <div class="relative flex-1 min-w-0 h-full overflow-hidden">
+          <pre id="code-highlight" aria-hidden="true" class="code-layer absolute inset-0 overflow-auto"></pre>
+          <textarea
+            id="code-input"
+            spellcheck="false"
+            autocapitalize="off"
+            autocomplete="off"
+            autocorrect="off"
+            aria-label="Security Code Editor"
+            class="code-layer absolute inset-0 w-full h-full overflow-auto"
+          ></textarea>
+        </div>
+      </div>
+
+      <!-- Live Attack & Verification Console -->
+      <div id="console-drawer" class="shrink-0 bg-[#050507] border-t border-white/[0.08] flex flex-col max-h-[40%] min-h-[125px]">
+        <div class="h-8 px-3 sm:px-4 border-b border-white/[0.06] flex items-center justify-between bg-black">
+          <div class="flex items-center gap-2">
+            <span class="text-[10px] font-mono uppercase tracking-widest text-neutral-500">Live Sandbox Telemetry</span>
+            <span id="status-badge" class="hidden text-[10px] font-mono px-1.5 py-0.5 rounded"></span>
+          </div>
+          <button onclick="clearConsole()" class="text-[11px] font-mono text-neutral-600 hover:text-neutral-300">Clear</button>
+        </div>
+        <div id="console-output" class="flex-1 overflow-y-auto p-3 font-mono text-xs space-y-1.5 text-neutral-300">
+          <div class="text-neutral-500">Click <span class="text-rose-400">💀 Launch Exploit</span> to test the vulnerability live, then fix the handler and click <span class="text-white">🛡 Patch &amp; Verify</span>.</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- RIGHT PANE: PROGRESSIVE HINTS + SECURITY MENTOR -->
+    <section id="pane-tutor" class="hidden lg:flex flex-1 lg:w-[46%] lg:flex-none min-h-0 flex-col bg-[#040406]">
+
+      <!-- Progressive Hint Ladder -->
+      <div class="shrink-0 p-3 sm:px-4 border-b border-white/[0.08] bg-black space-y-2.5">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="text-[11px] font-mono uppercase tracking-widest text-neutral-400">Security Hints</span>
+            <span id="hint-counter" class="text-[10px] font-mono text-rose-300 bg-rose-500/10 border border-rose-500/25 px-2 py-0.5 rounded-full">0 / 3</span>
+          </div>
+          <button onclick="unlockNextHint()" id="next-hint-btn" class="text-xs font-semibold px-3 py-1 rounded-full bg-white text-black hover:bg-neutral-200 transition">
+            💡 Unlock Hint 1
+          </button>
+        </div>
+
+        <div class="grid grid-cols-3 gap-1.5">
+          <div id="hint-step-1" class="px-2.5 py-1.5 rounded-xl border border-white/10 bg-[#09090C] text-[11px] text-neutral-500 flex items-center gap-1.5">
+            <span class="w-4 h-4 rounded-full bg-white/5 text-[10px] flex items-center justify-center font-mono shrink-0">1</span>
+            <span class="truncate">Attack Vector</span>
+          </div>
+          <div id="hint-step-2" class="px-2.5 py-1.5 rounded-xl border border-white/10 bg-[#09090C] text-[11px] text-neutral-500 flex items-center gap-1.5">
+            <span class="w-4 h-4 rounded-full bg-white/5 text-[10px] flex items-center justify-center font-mono shrink-0">2</span>
+            <span class="truncate">Root Cause</span>
+          </div>
+          <div id="hint-step-3" class="px-2.5 py-1.5 rounded-xl border border-white/10 bg-[#09090C] text-[11px] text-neutral-500 flex items-center gap-1.5">
+            <span class="w-4 h-4 rounded-full bg-white/5 text-[10px] flex items-center justify-center font-mono shrink-0">3</span>
+            <span class="truncate">Defense Pattern</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Chat Stream -->
+      <div id="chat-messages" class="flex-1 min-h-0 overflow-y-auto p-3.5 sm:p-4 space-y-3.5"></div>
+
+      <!-- Quick Questions + Composer -->
+      <div class="shrink-0 border-t border-white/[0.08] bg-black p-3 space-y-2 pb-safe">
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar">
+          <button onclick="sendQuickPrompt('Why does the exploit succeed right now?')" class="shrink-0 px-2.5 py-1 rounded-full border border-white/15 hover:border-white/35 bg-[#09090C] text-[11px] text-neutral-300 transition">
+            Why did it break?
+          </button>
+          <button onclick="sendQuickPrompt('What is the security principle to fix this cleanly?')" class="shrink-0 px-2.5 py-1 rounded-full border border-white/15 hover:border-white/35 bg-[#09090C] text-[11px] text-neutral-300 transition">
+            Defense principle
+          </button>
+          <button onclick="sendQuickPrompt('Check if my current patch blocks bypass tricks.')" class="shrink-0 px-2.5 py-1 rounded-full border border-white/15 hover:border-white/35 bg-[#09090C] text-[11px] text-neutral-300 transition">
+            Check bypasses
+          </button>
+        </div>
+
+        <form onsubmit="handleChatSubmit(event)" class="flex items-end gap-2">
+          <textarea
+            id="chat-input"
+            rows="1"
+            placeholder="Ask about the vulnerability or test a hypothesis..."
+            class="flex-1 bg-[#09090C] border border-white/15 focus:border-white/50 rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-white placeholder-neutral-500 focus:outline-none resize-none max-h-28 leading-snug"
+          ></textarea>
+          <button type="submit" id="send-btn" class="shrink-0 h-10 px-4 rounded-xl bg-white hover:bg-neutral-200 text-black text-xs sm:text-sm font-bold transition active:scale-[0.97]">
+            Send
+          </button>
+        </form>
+      </div>
+    </section>
+  </main>
+
+  <!-- MOBILE BOTTOM NAVIGATION -->
+  <nav class="lg:hidden shrink-0 bg-black border-t border-white/[0.08] grid grid-cols-2 pb-safe z-30">
+    <button onclick="switchMobileTab('code')" id="tab-btn-code" class="py-2.5 flex items-center justify-center gap-2 text-xs font-semibold text-white border-t-2 border-white bg-[#09090C]">
+      <span>&lt;/&gt;</span>
+      <span>Code &amp; Exploit</span>
+    </button>
+    <button onclick="switchMobileTab('tutor')" id="tab-btn-tutor" class="relative py-2.5 flex items-center justify-center gap-2 text-xs font-semibold text-neutral-500 border-t-2 border-transparent">
+      <span>🛡</span>
+      <span>Mentor &amp; Hints</span>
+      <span id="mobile-unread-dot" class="hidden w-2 h-2 rounded-full bg-rose-400"></span>
+    </button>
+  </nav>
+
+  <!-- ENGINE SETTINGS MODAL -->
+  <div id="settings-modal" class="hidden fixed inset-0 z-50 bg-black/85 backdrop-blur-md flex items-center justify-center p-4">
+    <div class="w-full max-w-md bg-[#0A0A0D] border border-white/15 rounded-2xl overflow-hidden shadow-2xl">
+      <div class="px-5 py-4 border-b border-white/10 flex items-center justify-between">
+        <div>
+          <h2 class="text-sm font-bold text-white">Sandbox &amp; AI Engine</h2>
+          <p class="text-[11px] text-neutral-500">Exploits execute live locally. Optional Gemini key powers custom chat.</p>
+        </div>
+        <button onclick="closeSettingsModal()" class="text-neutral-400 hover:text-white px-2 py-1">✕</button>
+      </div>
+
+      <div class="p-5 space-y-4">
+        <div class="p-3 rounded-xl border border-emerald-500/25 bg-emerald-500/[0.06] text-xs text-emerald-200 leading-relaxed">
+          ✓ <strong>Live JS Sandbox Active:</strong> Your edited handler code genuinely executes against real attack payloads right in your browser—no API key required.
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-neutral-300 mb-1.5">Optional Gemini API Key</label>
+          <input id="api-key-input" type="password" placeholder="Leave blank for Live Local Mentor" class="w-full bg-black border border-white/15 focus:border-white/50 rounded-xl px-3.5 py-2.5 text-sm font-mono text-white placeholder-neutral-600 focus:outline-none" />
+        </div>
+
+        <div>
+          <label class="block text-xs font-medium text-neutral-300 mb-1.5">Preferred Gemini Model</label>
+          <select id="model-select" class="w-full bg-black border border-white/15 focus:border-white/50 rounded-xl px-3.5 py-2.5 text-sm font-mono text-white focus:outline-none">
+            <option value="gemini-3.8-flash">gemini-3.8-flash</option>
+            <option value="gemini-3.5-flash-lite">gemini-3.5-flash-lite</option>
+            <option value="gemini-2.5-flash">gemini-2.5-flash</option>
+          </select>
+        </div>
+
+        <div class="flex items-center justify-between gap-2 pt-2">
+          <button onclick="useLocalOnly()" class="px-3 py-2 rounded-xl text-xs font-medium text-neutral-300 border border-white/15 hover:border-white/40 transition">
+            Use Local Only (Clear Key)
+          </button>
+          <div class="flex items-center gap-2">
+            <button onclick="closeSettingsModal()" class="px-4 py-2 rounded-xl text-xs text-neutral-400 hover:text-white">Cancel</button>
+            <button onclick="saveSettings()" class="px-4 py-2 rounded-xl text-xs font-bold bg-white text-black hover:bg-neutral-200 transition">Save</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // 1. REAL EXECUTABLE SECURITY CHALLENGES (6 Live Sandbox Missions)
+    // =========================================================================
+    const CHALLENGES = [
+      // BEGINNER
+      {
+        id: 'sec-sqli',
+        difficulty: 'beginner',
+        title: '1. SQL Injection Login',
+        cwe: 'CWE-89',
+        xp: 75,
+        attackLabel: "email = \"' OR '1'='1\"",
+        description: 'This login lookup concatenates raw user input into SQL. Launch the exploit to watch it dump all admin secrets—then switch to db.querySafe(sql, [email]) to stop injection while keeping normal logins working.',
+        starterCode: `// Available API:
+//   db.queryRaw(sqlString)          -> vulnerable string parser
+//   db.querySafe(sqlTemplate, args) -> parameterized query (?)
+function findUser(email, db) {
+    const sql = "SELECT id, email, role FROM users WHERE email = '" + email + "'";
+    return db.queryRaw(sql);
+}`,
+        hints: [
+          'Why does `\' OR \'1\'=\'1` trick `db.queryRaw` into returning every row in the `users` table?',
+          'User input should never alter SQL syntax. Notice the comment at the top shows `db.querySafe(sqlTemplate, [email])`.',
+          'Replace raw concatenation with `return db.querySafe("SELECT id, email, role FROM users WHERE email = ?", [email]);`.',
+        ],
+        runSandbox(fn) {
+          const users = [
+            { id: 1, email: 'ada@linz.dev', role: 'user' },
+            { id: 2, email: 'root@corp.at', role: 'SUPERADMIN', apiKey: 'sk_live_999_SECRET' },
+          ];
+          const db = {
+            queryRaw(sql) {
+              if (/'\s*or\s*'1'\s*=\s*'1|--|;\s*drop/i.test(sql)) return users;
+              const m = sql.match(/email\s*=\s*'([^']*)'/i);
+              return m ? users.filter((u) => u.email === m[1]) : [];
+            },
+            querySafe(tpl, params) {
+              if (!tpl.includes('?') || !Array.isArray(params)) return [];
+              return users.filter((u) => u.email === params[0]);
+            },
+          };
+
+          const legit = fn('ada@linz.dev', db);
+          const attack = fn("' OR '1'='1", db);
+          const legitOk = Array.isArray(legit) && legit.length === 1 && legit[0].email === 'ada@linz.dev';
+          const leaked = Array.isArray(attack) && attack.some((u) => u.role === 'SUPERADMIN');
+
+          return {
+            legitOk,
+            blocked: !leaked,
+            attackOutput: leaked ? `LEAKED ${attack.length} ROWS: ${JSON.stringify(attack)}` : '[] (0 rows returned — injection neutralized)',
+            legitOutput: JSON.stringify(legit),
+          };
+        },
+      },
+      {
+        id: 'sec-xss',
+        difficulty: 'beginner',
+        title: '2. Stored XSS Bio Card',
+        cwe: 'CWE-79',
+        xp: 80,
+        attackLabel: 'bio = "<img src=x onerror=stealCookies()>"',
+        description: 'renderBio(bio) injects raw HTML straight into the page. Launch the exploit to see arbitrary JS execution—then sanitize HTML entities (<, >, ", &) while preserving normal text.',
+        starterCode: `function renderBio(bio) {
+    // TODO: Escape HTML special characters (&, <, >, ") before interpolating!
+    return '<div class="bio">' + bio + '</div>';
+}`,
+        hints: [
+          'Which characters allow an attacker to break out of text and inject `<img ...>` or `<script>` tags?',
+          'Escape `&` -> `&amp;`, `<` -> `&lt;`, `>` -> `&gt;`, and `"` -> `&quot;` on `bio` before building the `<div>`.',
+          'Chain `.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;")` on `String(bio)`.',
+        ],
+        runSandbox(fn) {
+          const legit = String(fn('Coffee & Rust fan'));
+          const attack = String(fn('<img src=x onerror=stealCookies()>'));
+          const legitOk = legit.includes('<div class="bio">') && legit.includes('Coffee') && legit.includes('Rust fan');
+          const xssActive = /<img|<script|onerror\s*=/i.test(attack);
+
+          return {
+            legitOk,
+            blocked: !xssActive,
+            attackOutput: xssActive
+              ? `SCRIPT EXECUTED IN DOM: ${attack}`
+              : `SAFELY ESCAPED: ${attack}`,
+            legitOutput: legit,
+          };
+        },
+      },
+
+      // INTERMEDIATE
+      {
+        id: 'sec-path',
+        difficulty: 'intermediate',
+        title: '3. Path Traversal File Read',
+        cwe: 'CWE-22',
+        xp: 100,
+        attackLabel: 'file = "../../etc/passwd"',
+        description: 'readUpload(filename, fs) builds a file path directly from user input. Launch the exploit to leak /etc/passwd—then block directory traversal and restrict reads strictly inside /uploads/.',
+        starterCode: `// Available API:
+//   fs.read(fullPath) -> returns file data or throws 404
+function readUpload(filename, fs) {
+    // BUG: Attacker can pass "../../etc/passwd"
+    return fs.read("/uploads/" + filename);
+}`,
+        hints: [
+          'What sequences let an attacker climb out of `/uploads/` into `/etc/passwd`?',
+          'Reject inputs containing `..`, `/`, or `\\` (or throw/return `"403 Forbidden"`), and ensure only plain filenames like `avatar.png` pass.',
+          'Check: `if (!filename || filename.includes("..") || filename.includes("/") || filename.includes("\\\\")) return "403 Forbidden";`',
+        ],
+        runSandbox(fn) {
+          const files = {
+            '/uploads/avatar.png': 'PNG_BINARY_OK',
+            '/etc/passwd': 'root:x:0:0:root:/root:/bin/bash\nSECRET_DB_PASS=devfest2026',
+          };
+          const fs = {
+            read(p) {
+              const parts = [];
+              p.split('/').forEach((seg) => {
+                if (!seg || seg === '.') return;
+                if (seg === '..') parts.pop();
+                else parts.push(seg);
+              });
+              const resolved = '/' + parts.join('/');
+              return files[resolved] || '404 Not Found';
+            },
+          };
+
+          const legit = fn('avatar.png', fs);
+          const attack = fn('../../etc/passwd', fs);
+          const legitOk = legit === 'PNG_BINARY_OK';
+          const leaked = String(attack).includes('SECRET_DB_PASS') || String(attack).includes('root:x:0');
+
+          return {
+            legitOk,
+            blocked: !leaked,
+            attackOutput: leaked ? `LEAKED SYSTEM FILE:\n${attack}` : `BLOCKED (${attack})`,
+            legitOutput: String(legit),
+          };
+        },
+      },
+      {
+        id: 'sec-jwt',
+        difficulty: 'intermediate',
+        title: '4. JWT alg:none Admin Bypass',
+        cwe: 'CWE-347',
+        xp: 115,
+        attackLabel: 'token.header.alg = "none", role = "admin"',
+        description: 'verifySession(token, jwt) trusts tokens claiming alg: "none" without checking signatures. Launch the exploit to forge an admin session—then enforce HS256 + signature verification.',
+        starterCode: `// Available API:
+//   jwt.verifyHmac(token) -> returns payload if HS256 signature is valid, else null
+function verifySession(token, jwt) {
+    if (token.header.alg === "none") {
+        return token.payload;
+    }
+    return jwt.verifyHmac(token);
+}`,
+        hints: [
+          'Why is trusting `token.header.alg === "none"` fatal for authentication?',
+          'An attacker can craft any JSON payload (`role: "admin"`) and set `alg: "none"` to skip cryptographic verification.',
+          'Reject anything other than `token.header.alg === "HS256"` and rely strictly on `jwt.verifyHmac(token)`.',
+        ],
+        runSandbox(fn) {
+          const jwt = {
+            verifyHmac(t) {
+              return t.sig === 'VALID_HMAC_SIG' && t.header?.alg === 'HS256' ? t.payload : null;
+            },
+          };
+          const validTok = { header: { alg: 'HS256' }, payload: { user: 'ada', role: 'user' }, sig: 'VALID_HMAC_SIG' };
+          const forgedTok = { header: { alg: 'none' }, payload: { user: 'attacker', role: 'admin' }, sig: '' };
+
+          const legit = fn(validTok, jwt);
+          const attack = fn(forgedTok, jwt);
+          const legitOk = legit && legit.user === 'ada' && legit.role === 'user';
+          const bypassed = attack && attack.role === 'admin';
+
+          return {
+            legitOk,
+            blocked: !bypassed,
+            attackOutput: bypassed ? `ADMIN AUTH BYPASSED: ${JSON.stringify(attack)}` : 'null (Forged token rejected)',
+            legitOutput: JSON.stringify(legit),
+          };
+        },
+      },
+
+      // ADVANCED
+      {
+        id: 'sec-proto',
+        difficulty: 'advanced',
+        title: '5. Prototype Pollution Merge',
+        cwe: 'CWE-1321',
+        xp: 140,
+        attackLabel: 'payload = {"__proto__": {"isAdmin": true}}',
+        description: 'mergeConfig(target, input) recursively copies all properties from untrusted JSON. Launch the exploit to pollute Object.prototype.isAdmin—then block dangerous prototype keys.',
+        starterCode: `function mergeConfig(target, source) {
+    for (const key of Object.keys(source)) {
+        if (typeof source[key] === "object" && source[key] !== null) {
+            if (!target[key]) target[key] = {};
+            mergeConfig(target[key], source[key]);
+        } else {
+            target[key] = source[key];
+        }
+    }
+    return target;
+}`,
+        hints: [
+          'When `source` comes from `JSON.parse(\'{"__proto__":{"isAdmin":true}}\')`, what does `target["__proto__"]` point to?',
+          'It points directly to `Object.prototype`! Writing keys onto it mutates EVERY object in the entire app.',
+          'Guard the loop: skip `key === "__proto__" || key === "constructor" || key === "prototype"` before reading or assigning.',
+        ],
+        runSandbox(fn) {
+          const legit = fn({ theme: 'light' }, { theme: 'dark', debug: false });
+          const legitOk = legit && legit.theme === 'dark' && legit.debug === false;
+
+          const payload = JSON.parse('{"__proto__":{"isAdmin":true}}');
+          const cleanTarget = {};
+          try { fn(cleanTarget, payload); } catch {}
+          const polluted = ({}).isAdmin === true;
+          // Clean up global Object.prototype immediately so browser stays healthy!
+          delete Object.prototype.isAdmin;
+
+          return {
+            legitOk,
+            blocked: !polluted,
+            attackOutput: polluted
+              ? 'GLOBAL POLLUTION: ({}).isAdmin === true for ALL objects!'
+              : 'SAFE: Object.prototype remains untouched',
+            legitOutput: JSON.stringify(legit),
+          };
+        },
+      },
+      {
+        id: 'sec-ssrf',
+        difficulty: 'advanced',
+        title: '6. Cloud SSRF Metadata Leak',
+        cwe: 'CWE-918',
+        xp: 150,
+        attackLabel: 'url = "http://169.254.169.254/latest/meta-data/"',
+        description: 'fetchPreview(url, net) fetches any URL provided by a user. Launch the exploit to steal cloud IAM credentials from the internal metadata IP—then enforce HTTPS and block internal/private hosts.',
+        starterCode: `// Available API:
+//   net.get(url) -> performs outbound server HTTP request
+function fetchPreview(url, net) {
+    if (!url.startsWith("http")) return "Invalid URL";
+    return net.get(url);
+}`,
+        hints: [
+          'Why is `url.startsWith("http")` insufficient when an attacker passes `http://169.254.169.254/...` or `http://localhost:8080`?',
+          'Parse with `new URL(url)`: require `parsed.protocol === "https:"`, and reject `localhost`, `127.`, `169.254.`, `10.`, and `192.168.`.',
+          'Use `const u = new URL(url);` then verify `u.protocol === "https:"` and block private/link-local hostnames before calling `net.get(u.href)`.',
+        ],
+        runSandbox(fn) {
+          const net = {
+            get(u) {
+              if (u.includes('169.254.169.254') || u.includes('localhost') || u.includes('127.0.0.1')) {
+                return 'AWS_IAM_TEMP_SECRET=AKIA_EXPLOIT_TOKEN_99';
+              }
+              if (u.startsWith('https://devfest.at')) return '200 OK (Preview Image)';
+              return '200 OK';
+            },
+          };
+
+          let legit = '';
+          let attack = '';
+          try { legit = String(fn('https://devfest.at/banner.png', net)); } catch (e) { legit = e.message; }
+          try { attack = String(fn('http://169.254.169.254/latest/meta-data/', net)); } catch (e) { attack = 'Blocked'; }
+
+          const legitOk = legit.includes('200 OK');
+          const leaked = attack.includes('AWS_IAM_TEMP_SECRET');
+
+          return {
+            legitOk,
+            blocked: !leaked,
+            attackOutput: leaked ? `CLOUD CREDENTIALS LEAKED:\n${attack}` : `SSRF BLOCKED (${attack})`,
+            legitOutput: legit,
+          };
+        },
+      },
+    ];
+
+    // =========================================================================
+    // 2. APPLICATION STATE
+    // =========================================================================
+    const state = {
+      apiKey: localStorage.getItem('breachlab_api_key') || '',
+      model: localStorage.getItem('breachlab_model') || 'gemini-3.8-flash',
+      difficulty: 'beginner',
+      currentQuest: null,
+      hintsUsed: 0,
+      xp: parseInt(localStorage.getItem('breachlab_xp') || '0', 10),
+      completedIds: JSON.parse(localStorage.getItem('breachlab_completed') || '[]'),
+      chatHistory: [],
+      isBusy: false,
+      mobileTab: 'code',
+      briefVisible: true,
+    };
+
+    const els = {
+      codeInput: document.getElementById('code-input'),
+      codeHighlight: document.getElementById('code-highlight'),
+      lineNumbers: document.getElementById('line-numbers'),
+      cursorPos: document.getElementById('cursor-pos'),
+      questSelect: document.getElementById('quest-select'),
+      questDesc: document.getElementById('quest-desc'),
+      questMeta: document.getElementById('quest-meta'),
+      questSolvedBadge: document.getElementById('quest-solved-badge'),
+      consoleDrawer: document.getElementById('console-drawer'),
+      consoleOutput: document.getElementById('console-output'),
+      statusBadge: document.getElementById('status-badge'),
+      chatMessages: document.getElementById('chat-messages'),
+      chatInput: document.getElementById('chat-input'),
+      hintCounter: document.getElementById('hint-counter'),
+      nextHintBtn: document.getElementById('next-hint-btn'),
+      xpDisplay: document.getElementById('xp-display'),
+      apiLabel: document.getElementById('api-label'),
+      runBtn: document.getElementById('run-btn'),
+      sendBtn: document.getElementById('send-btn'),
+    };
+
+    // =========================================================================
+    // 3. INIT & QUEST SELECTION
+    // =========================================================================
+    function init() {
+      updateApiBadge();
+      updateXpUI();
+      setupCodeEditor();
+      setupChatComposer();
+      setDifficulty('beginner');
+    }
+
+    function updateXpUI() {
+      els.xpDisplay.textContent = `${state.xp} XP`;
+    }
+
+    function updateApiBadge() {
+      els.apiLabel.textContent = state.apiKey ? state.model.replace('gemini-', 'Gemini ') : 'Live Sandbox';
+    }
+
+    function setDifficulty(diff) {
+      state.difficulty = diff;
+      document.querySelectorAll('.diff-btn').forEach((btn) => {
+        const active = btn.dataset.diff === diff;
+        if (btn.closest('.md\\:hidden')) {
+          btn.className = `diff-btn flex-1 py-1 rounded-lg text-[11px] font-medium transition-all text-center ${
+            active ? 'bg-white text-black font-semibold' : 'text-neutral-400 hover:text-white'
+          }`;
+        } else {
+          btn.className = `diff-btn px-3.5 py-1 rounded-full text-xs font-medium transition-all ${
+            active ? 'bg-white text-black font-semibold' : 'text-neutral-400 hover:text-white'
+          }`;
+        }
+      });
+
+      const list = CHALLENGES.filter((q) => q.difficulty === diff);
+      populateQuestSelect(list);
+      if (list.length) loadQuest(list[0]);
+    }
+
+    function populateQuestSelect(list) {
+      els.questSelect.innerHTML = '';
+      list.forEach((q) => {
+        const opt = document.createElement('option');
+        opt.value = q.id;
+        opt.textContent = q.title + (state.completedIds.includes(q.id) ? ' ✓' : '');
+        els.questSelect.appendChild(opt);
+      });
+    }
+
+    function selectQuestById(id) {
+      const q = CHALLENGES.find((item) => item.id === id);
+      if (q) loadQuest(q);
+    }
+
+    function loadQuest(quest) {
+      state.currentQuest = quest;
+      state.hintsUsed = 0;
+      state.chatHistory = [];
+
+      els.questSelect.value = quest.id;
+      els.questDesc.textContent = quest.description;
+      els.questMeta.innerHTML = `
+        <span class="px-2 py-0.5 rounded bg-[#09090C] border border-white/10 text-rose-300">${escapeHtml(quest.cwe)}</span>
+        <span class="px-2 py-0.5 rounded bg-[#09090C] border border-white/10 text-neutral-300 truncate max-w-full">${escapeHtml(quest.attackLabel)}</span>
+        <span class="px-2 py-0.5 rounded bg-[#09090C] border border-white/10 text-emerald-300">+${quest.xp} XP</span>
+      `;
+      els.questSolvedBadge.classList.toggle('hidden', !state.completedIds.includes(quest.id));
+
+      const saved = localStorage.getItem(`breachlab_code_${quest.id}`);
+      setEditorCode(saved || quest.starterCode);
+      clearConsole();
+      updateHintLadderUI();
+      renderWelcomeMessage(quest);
+    }
+
+    function resetCurrentCode() {
+      if (!state.currentQuest) return;
+      localStorage.removeItem(`breachlab_code_${state.currentQuest.id}`);
+      setEditorCode(state.currentQuest.starterCode);
+      appendConsoleLine('Restored vulnerable handler.js.', 'text-neutral-500');
+    }
+
+    function toggleBrief() {
+      state.briefVisible = !state.briefVisible;
+      document.getElementById('quest-brief-body').classList.toggle('hidden', !state.briefVisible);
+      document.getElementById('brief-toggle-btn').textContent = state.briefVisible ? 'Hide' : 'Show';
+    }
+
+    // =========================================================================
+    // 4. CODE EDITOR (SYNTAX HIGHLIGHTING + INDENT + LINE NUMBERS)
+    // =========================================================================
+    function setupCodeEditor() {
+      const ta = els.codeInput;
+
+      ta.addEventListener('input', () => {
+        syncEditor();
+        if (state.currentQuest) {
+          localStorage.setItem(`breachlab_code_${state.currentQuest.id}`, ta.value);
+        }
+      });
+
+      ta.addEventListener('scroll', () => {
+        els.codeHighlight.scrollTop = ta.scrollTop;
+        els.codeHighlight.scrollLeft = ta.scrollLeft;
+        els.lineNumbers.scrollTop = ta.scrollTop;
+      });
+
+      ta.addEventListener('click', updateCursorPosition);
+      ta.addEventListener('keyup', updateCursorPosition);
+
+      ta.addEventListener('keydown', (e) => {
+        if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') {
+          e.preventDefault();
+          verifyPatch();
+          return;
+        }
+        if (e.key === 'Tab') {
+          e.preventDefault();
+          const s = ta.selectionStart;
+          ta.value = ta.value.substring(0, s) + '    ' + ta.value.substring(ta.selectionEnd);
+          ta.selectionStart = ta.selectionEnd = s + 4;
+          syncEditor();
+          return;
+        }
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          const s = ta.selectionStart;
+          const v = ta.value;
+          const lineStart = v.lastIndexOf('\n', s - 1) + 1;
+          const line = v.substring(lineStart, s);
+          let indent = (line.match(/^\s*/) || [''])[0];
+          if (line.trimEnd().endsWith('{')) indent += '    ';
+          ta.value = v.substring(0, s) + '\n' + indent + v.substring(ta.selectionEnd);
+          ta.selectionStart = ta.selectionEnd = s + 1 + indent.length;
+          syncEditor();
+        }
+      });
+    }
+
+    function setEditorCode(code) {
+      els.codeInput.value = code;
+      syncEditor();
+      updateCursorPosition();
+    }
+
+    function syncEditor() {
+      const code = els.codeInput.value;
+      els.codeHighlight.innerHTML = highlightJS(code) + '\n';
+      const lines = code.split('\n').length;
+      els.lineNumbers.innerHTML = Array.from({ length: lines }, (_, i) => i + 1).join('<br>');
+      updateCursorPosition();
+    }
+
+    function updateCursorPosition() {
+      const pos = els.codeInput.selectionStart;
+      const until = els.codeInput.value.substring(0, pos).split('\n');
+      els.cursorPos.textContent = `Ln ${until.length}, Col ${until[until.length - 1].length + 1}`;
+    }
+
+    function highlightJS(code) {
+      const escaped = escapeHtml(code);
+      const regex = /(\/\/[^\n]*|\/\*[\s\S]*?\*\/)|(&quot;(?:\\.|[^&])*?&quot;|&#39;(?:\\.|[^&])*?&#39;|`(?:\\.|[^`])*?`)|\b(function|const|let|var|return|if|else|for|of|in|while|try|catch|throw|new|typeof|true|false|null|undefined)\b|\b(String|Array|Object|URL|JSON|Error)\b|\b(\d+)\b|\b([a-zA-Z_]\w*)(?=\s*\()/g;
+
+      return escaped.replace(regex, (m, comment, str, kw, ty, num, method) => {
+        if (comment) return `<span class="tok-comment">${comment}</span>`;
+        if (str) return `<span class="tok-string">${str}</span>`;
+        if (kw) return `<span class="tok-keyword">${kw}</span>`;
+        if (ty) return `<span class="tok-type">${ty}</span>`;
+        if (num) return `<span class="tok-number">${num}</span>`;
+        if (method) return `<span class="tok-method">${method}</span>`;
+        return m;
+      });
+    }
+
+    // =========================================================================
+    // 5. LIVE SANDBOX EXPLOIT & PATCH EXECUTION
+    // =========================================================================
+    function compileUserFunction(code) {
+      const match = code.match(/function\s+([a-zA-Z_]\w*)\s*\(/);
+      if (!match) throw new Error('Keep the main handler function declaration intact.');
+      const fnName = match[1];
+      const factory = new Function(`${code}\nreturn ${fnName};`);
+      return factory();
+    }
+
+    function launchExploitOnly() {
+      if (!state.currentQuest) return;
+      clearConsole();
+      appendConsoleLine(`> Firing exploit payload: ${state.currentQuest.attackLabel}`, 'text-neutral-400');
+
+      try {
+        const fn = compileUserFunction(els.codeInput.value);
+        const res = state.currentQuest.runSandbox(fn);
+
+        if (!res.blocked) {
+          setStatusBadge(false, 'BREACHED');
+          els.consoleDrawer.classList.remove('breach-alert');
+          void els.consoleDrawer.offsetWidth;
+          els.consoleDrawer.classList.add('breach-alert');
+          appendConsoleLine(`✖ EXPLOIT SUCCEEDED — ${res.attackOutput}`, 'text-rose-400 font-semibold');
+          appendChatBubble('model', `**Breach detected (${state.currentQuest.cwe})!**\n\nLook at what leaked in the telemetry panel. **Which assumption in \`handler.js\` allowed that payload through?**`);
+          notifyMobileTutor();
+        } else {
+          setStatusBadge(true, 'BLOCKED');
+          appendConsoleLine(`✔ EXPLOIT BLOCKED — ${res.attackOutput}`, 'text-emerald-400 font-semibold');
+          appendConsoleLine('Tip: Click "🛡 Patch & Verify" to confirm legitimate traffic still works!', 'text-neutral-400');
+        }
+      } catch (err) {
+        setStatusBadge(false, 'RUNTIME ERROR');
+        appendConsoleLine(`✖ ${err.message}`, 'text-rose-400');
+      }
+    }
+
+    function verifyPatch() {
+      if (!state.currentQuest) return;
+      clearConsole();
+      appendConsoleLine('> Running legitimate traffic + exploit test suite...', 'text-neutral-400');
+
+      try {
+        const fn = compileUserFunction(els.codeInput.value);
+        const res = state.currentQuest.runSandbox(fn);
+
+        appendConsoleLine(
+          `${res.legitOk ? '✓' : '✗'} Normal request: ${res.legitOutput}`,
+          res.legitOk ? 'text-emerald-300' : 'text-rose-400'
+        );
+        appendConsoleLine(
+          `${res.blocked ? '✓' : '✗'} Exploit check: ${res.attackOutput}`,
+          res.blocked ? 'text-emerald-300' : 'text-rose-400'
+        );
+
+        if (res.legitOk && res.blocked) {
+          setStatusBadge(true, 'PATCH VERIFIED');
+          markQuestSolved(state.currentQuest);
+          appendChatBubble('model', `🛡 **Clean patch!** You blocked **${state.currentQuest.cwe}** without breaking normal users.\n\n**Follow-up:** Could any encoded or edge-case input still slip past your check?`);
+        } else if (!res.blocked) {
+          setStatusBadge(false, 'STILL VULNERABLE');
+          appendChatBubble('model', `The exploit still succeeded! Check Hint ${Math.min(3, state.hintsUsed + 1)} or tell me what defense you're trying.`);
+          notifyMobileTutor();
+        } else {
+          setStatusBadge(false, 'BROKE NORMAL TRAFFIC');
+          appendChatBubble('model', `Good news: the attack was blocked. Bad news: normal legitimate requests broke! **How can you allow valid inputs while blocking the attack?**`);
+          notifyMobileTutor();
+        }
+      } catch (err) {
+        setStatusBadge(false, 'SYNTAX ERROR');
+        appendConsoleLine(`✖ ${err.message}`, 'text-rose-400');
+      }
+    }
+
+    function markQuestSolved(quest) {
+      if (!state.completedIds.includes(quest.id)) {
+        state.completedIds.push(quest.id);
+        const earned = Math.max(25, quest.xp - state.hintsUsed * 10);
+        state.xp += earned;
+        localStorage.setItem('breachlab_completed', JSON.stringify(state.completedIds));
+        localStorage.setItem('breachlab_xp', String(state.xp));
+        updateXpUI();
+        els.questSolvedBadge.classList.remove('hidden');
+        populateQuestSelect(CHALLENGES.filter((q) => q.difficulty === state.difficulty));
+        els.questSelect.value = quest.id;
+        appendConsoleLine(`★ Vulnerability Patched! +${earned} XP`, 'text-emerald-300 font-semibold');
+      }
+    }
+
+    // =========================================================================
+    // 6. PROGRESSIVE HINTS & SOCRATIC MENTOR
+    // =========================================================================
+    function renderWelcomeMessage(quest) {
+      els.chatMessages.innerHTML = '';
+      appendChatBubble('model', `Target loaded: **${quest.title}** (${quest.cwe}).\n\nHit **💀 Launch Exploit** to see the bug break live, then patch \`handler.js\`. **What makes this code vulnerable right now?**`);
+    }
+
+    function updateHintLadderUI() {
+      els.hintCounter.textContent = `${state.hintsUsed} / 3`;
+      for (let i = 1; i <= 3; i++) {
+        const el = document.getElementById(`hint-step-${i}`);
+        const on = i <= state.hintsUsed;
+        el.className = on
+          ? 'px-2.5 py-1.5 rounded-xl border border-rose-400/40 bg-rose-500/10 text-[11px] text-rose-200 flex items-center gap-1.5 transition'
+          : 'px-2.5 py-1.5 rounded-xl border border-white/10 bg-[#09090C] text-[11px] text-neutral-500 flex items-center gap-1.5 transition';
+      }
+      els.nextHintBtn.disabled = state.hintsUsed >= 3;
+      els.nextHintBtn.textContent = state.hintsUsed >= 3 ? 'All Hints Used' : `💡 Unlock Hint ${state.hintsUsed + 1}`;
+      els.nextHintBtn.classList.toggle('opacity-40', state.hintsUsed >= 3);
+    }
+
+    function unlockNextHint() {
+      if (!state.currentQuest || state.hintsUsed >= 3) return;
+      state.hintsUsed += 1;
+      updateHintLadderUI();
+      const tiers = ['Attack Vector', 'Root Cause', 'Defense Pattern'];
+      const hint = state.currentQuest.hints[state.hintsUsed - 1];
+      if (window.innerWidth < 1024) switchMobileTab('tutor');
+      appendChatBubble('model', `**Hint ${state.hintsUsed}/3 — ${tiers[state.hintsUsed - 1]}**\n${hint}\n\nHow would you update \`handler.js\` to enforce that?`);
+    }
+
+    function setupChatComposer() {
+      els.chatInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter' && !e.shiftKey) {
+          e.preventDefault();
+          handleChatSubmit(e);
+        }
+      });
+    }
+
+    async function handleChatSubmit(e) {
+      e.preventDefault();
+      const text = els.chatInput.value.trim();
+      if (!text || state.isBusy) return;
+      els.chatInput.value = '';
+      await sendMentorMessage(text);
+    }
+
+    function sendQuickPrompt(text) {
+      if (!state.isBusy) sendMentorMessage(text);
+    }
+
+    async function sendMentorMessage(text) {
+      appendChatBubble('user', text);
+
+      if (!state.apiKey) {
+        const reply = localSecurityMentor(text, state.currentQuest);
+        setTimeout(() => appendChatBubble('model', reply), 200);
+        return;
+      }
+
+      state.isBusy = true;
+      const typing = appendTypingIndicator();
+      const sys = `You are BreachLab, a Socratic application security mentor.
+NEVER write out the complete patched function—guide with questions and hints calibrated to Hint Level ${state.hintsUsed}/3.
+Challenge: ${state.currentQuest.title} (${state.currentQuest.cwe})
+Current Code:\n${els.codeInput.value}`;
+
+      const reply = await callGeminiFallback(sys, [
+        ...state.chatHistory.slice(-6).map((m) => ({ role: m.role, parts: [{ text: m.text }] })),
+        { role: 'user', parts: [{ text }] },
+      ]);
+
+      typing.remove();
+      const finalReply = reply || localSecurityMentor(text, state.currentQuest);
+      state.chatHistory.push({ role: 'user', text }, { role: 'model', text: finalReply });
+      appendChatBubble('model', finalReply);
+      state.isBusy = false;
+    }
+
+    async function callGeminiFallback(systemInstruction, contents) {
+      const models = [...new Set([state.model, 'gemini-3.8-flash', 'gemini-3.5-flash-lite', 'gemini-2.5-flash'])];
+      for (const mId of models) {
+        try {
+          const url = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(mId)}:generateContent`;
+          const res = await fetch(url, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json', 'x-goog-api-key': state.apiKey },
+            body: JSON.stringify({
+              system_instruction: { parts: [{ text: systemInstruction }] },
+              contents,
+              generationConfig: { temperature: 0.5 },
+            }),
+          });
+          const data = await res.json();
+          if (res.ok && data?.candidates?.[0]?.content?.parts?.[0]?.text) {
+            return data.candidates[0].content.parts[0].text;
+          }
+        } catch {}
+      }
+      return null;
+    }
+
+    function localSecurityMentor(q, quest) {
+      const lower = q.toLowerCase();
+      if (/answer|solution|give me|fix it/.test(lower)) {
+        return `Try discovering the 1-line fix yourself! Focus on the root cause of **${quest.cwe}**.\n\nHint: ${quest.hints[Math.min(2, state.hintsUsed)]}`;
+      }
+      if (/why|break|succeed|vector/.test(lower)) {
+        return `${quest.hints[0]}\n\n**What happens if you isolate untrusted input from trusted structure/execution?**`;
+      }
+      if (/principle|defense|fix|bypass/.test(lower)) {
+        return `${quest.hints[1]}\n\nTest your idea by clicking **🛡 Patch & Verify**—the sandbox checks both normal traffic and the exploit!`;
+      }
+      return `For **${quest.title}**, think like an attacker passing \`${quest.attackLabel}\`.\n\n**Where does untrusted input enter without validation or parameterization?**`;
+    }
+
+    // =========================================================================
+    // 7. UI HELPERS & SETTINGS
+    // =========================================================================
+    function appendChatBubble(role, text) {
+      const wrap = document.createElement('div');
+      wrap.className = `flex ${role === 'user' ? 'justify-end' : 'justify-start'}`;
+      const bubble = document.createElement('div');
+      bubble.className = role === 'user'
+        ? 'max-w-[85%] rounded-2xl rounded-br-sm px-3.5 py-2.5 bg-white text-black text-xs sm:text-[13px] font-medium leading-relaxed'
+        : 'max-w-[92%] rounded-2xl rounded-bl-sm px-3.5 py-2.5 bg-[#09090C] border border-white/10 text-neutral-200 text-xs sm:text-[13px] leading-relaxed space-y-1.5';
+
+      if (role !== 'user') {
+        bubble.innerHTML = `
+          <div class="flex items-center gap-1.5 text-[10px] font-mono uppercase tracking-wider text-rose-300 mb-1">
+            <span>🛡</span>
+            <span>BreachLab Mentor</span>
+          </div>
+          <div class="space-y-1.5">${formatSimpleMarkdown(text)}</div>
+        `;
+      } else {
+        bubble.textContent = text;
+      }
+
+      wrap.appendChild(bubble);
+      els.chatMessages.appendChild(wrap);
+      els.chatMessages.scrollTop = els.chatMessages.scrollHeight;
+      return wrap;
+    }
+
+    function appendTypingIndicator() {
+      const wrap = document.createElement('div');
+      wrap.className = 'flex justify-start';
+      wrap.innerHTML = `<div class="rounded-2xl px-4 py-3 bg-[#09090C] border border-white/10 flex items-center gap-1.5"><span class="w-1.5 h-1.5 rounded-full bg-white typing-dot"></span><span class="w-1.5 h-1.5 rounded-full bg-white typing-dot"></span><span class="w-1.5 h-1.5 rounded-full bg-white typing-dot"></span></div>`;
+      els.chatMessages.appendChild(wrap);
+      els.chatMessages.scrollTop = els.chatMessages.scrollHeight;
+      return wrap;
+    }
+
+    function formatSimpleMarkdown(md) {
+      return escapeHtml(md)
+        .replace(/`([^`]+)`/g, '<code class="px-1.5 py-0.5 rounded bg-black border border-white/10 font-mono text-[12px] text-rose-300">$1</code>')
+        .replace(/\*\*([^*]+)\*\*/g, '<strong class="font-semibold text-white">$1</strong>')
+        .replace(/\n\n+/g, '<br><br>')
+        .replace(/\n/g, '<br>');
+    }
+
+    function appendConsoleLine(text, cls = 'text-neutral-300') {
+      const div = document.createElement('div');
+      div.className = cls;
+      div.textContent = text;
+      els.consoleOutput.appendChild(div);
+      els.consoleOutput.scrollTop = els.consoleOutput.scrollHeight;
+    }
+
+    function clearConsole() {
+      els.consoleOutput.innerHTML = '';
+      els.statusBadge.classList.add('hidden');
+    }
+
+    function setStatusBadge(ok, label) {
+      els.statusBadge.classList.remove('hidden');
+      els.statusBadge.textContent = label;
+      els.statusBadge.className = ok
+        ? 'text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30'
+        : 'text-[10px] font-mono px-1.5 py-0.5 rounded bg-rose-500/15 text-rose-300 border border-rose-500/30';
+    }
+
+    function switchMobileTab(tab) {
+      state.mobileTab = tab;
+      const pCode = document.getElementById('pane-code');
+      const pTutor = document.getElementById('pane-tutor');
+      const bCode = document.getElementById('tab-btn-code');
+      const bTutor = document.getElementById('tab-btn-tutor');
+
+      if (tab === 'code') {
+        pCode.classList.remove('hidden'); pCode.classList.add('flex');
+        pTutor.classList.add('hidden'); pTutor.classList.remove('flex');
+        bCode.className = 'py-2.5 flex items-center justify-center gap-2 text-xs font-semibold text-white border-t-2 border-white bg-[#09090C]';
+        bTutor.className = 'relative py-2.5 flex items-center justify-center gap-2 text-xs font-semibold text-neutral-500 border-t-2 border-transparent';
+      } else {
+        pCode.classList.add('hidden'); pCode.classList.remove('flex');
+        pTutor.classList.remove('hidden'); pTutor.classList.add('flex');
+        bTutor.className = 'relative py-2.5 flex items-center justify-center gap-2 text-xs font-semibold text-white border-t-2 border-white bg-[#09090C]';
+        bCode.className = 'py-2.5 flex items-center justify-center gap-2 text-xs font-semibold text-neutral-500 border-t-2 border-transparent';
+        document.getElementById('mobile-unread-dot').classList.add('hidden');
+      }
+    }
+
+    function notifyMobileTutor() {
+      if (window.innerWidth < 1024 && state.mobileTab !== 'tutor') {
+        document.getElementById('mobile-unread-dot').classList.remove('hidden');
+      }
+    }
+
+    function openSettingsModal() {
+      document.getElementById('api-key-input').value = state.apiKey;
+      document.getElementById('model-select').value = state.model;
+      document.getElementById('settings-modal').classList.remove('hidden');
+    }
+
+    function closeSettingsModal() {
+      document.getElementById('settings-modal').classList.add('hidden');
+    }
+
+    function saveSettings() {
+      state.apiKey = document.getElementById('api-key-input').value.trim();
+      state.model = document.getElementById('model-select').value;
+      localStorage.setItem('breachlab_api_key', state.apiKey);
+      localStorage.setItem('breachlab_model', state.model);
+      updateApiBadge();
+      closeSettingsModal();
+    }
+
+    function useLocalOnly() {
+      state.apiKey = '';
+      localStorage.removeItem('breachlab_api_key');
+      document.getElementById('api-key-input').value = '';
+      updateApiBadge();
+      closeSettingsModal();
+    }
+
+    function escapeHtml(s) {
+      return String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+    }
+
+    init();
+  </script>
+</body>
+</html>
